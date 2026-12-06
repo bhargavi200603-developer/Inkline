@@ -67,6 +67,7 @@ export default function App() {
     return getSavedSession()?.user ?? null;
   });
   const [notice, setNotice] = useState<string | null>(null);
+  const [errorNotice, setErrorNotice] = useState<string | null>(null);
 
   useEffect(() => {
     const handleHashChange = () => {
@@ -116,6 +117,12 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [notice]);
 
+  useEffect(() => {
+    if (!errorNotice) return;
+    const timer = window.setTimeout(() => setErrorNotice(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [errorNotice]);
+
   const navigateTo = (page: PageRoute) => {
     if (page !== 'create') {
       setEditingBlogId(null);
@@ -141,12 +148,14 @@ export default function App() {
 
   const handleLoginSuccess = (session: AuthResponse) => {
     setCurrentUser(session.user);
+    setErrorNotice(null);
     setNotice(`Signed in as ${session.user.name}.`);
     navigateTo('dashboard');
   };
 
   const handleRegisterSuccess = (session: AuthResponse) => {
     setCurrentUser(session.user);
+    setErrorNotice(null);
     setNotice(`Account created! Welcome to Inkline, ${session.user.name}.`);
     navigateTo('dashboard');
   };
@@ -154,6 +163,7 @@ export default function App() {
   const handleLogout = () => {
     void logoutUser();
     setCurrentUser(null);
+    setErrorNotice(null);
     setNotice('You have been signed out.');
     navigateTo('home');
   };
@@ -169,6 +179,7 @@ export default function App() {
   }) => {
     const created = await createBlog(payload);
     setBlogs((prev) => [created, ...prev]);
+    setErrorNotice(null);
     setNotice(`Published "${created.title}".`);
     navigateTo('dashboard');
   };
@@ -186,14 +197,22 @@ export default function App() {
     const updated = await updateBlog(id, payload);
     setBlogs((prev) => prev.map((b) => (b.id === id ? updated : b)));
     setEditingBlogId(null);
+    setErrorNotice(null);
     setNotice(`Updated "${updated.title}".`);
     navigateTo('dashboard');
   };
 
   const handleDeleteBlog = async (id: string) => {
-    await deleteBlog(id);
-    setBlogs((prev) => prev.filter((b) => b.id !== id));
-    setNotice('Blog post removed.');
+    try {
+      await deleteBlog(id);
+      setBlogs((prev) => prev.filter((b) => b.id !== id));
+      setErrorNotice(null);
+      setNotice('Blog post removed.');
+    } catch (err) {
+      setErrorNotice(
+        err instanceof Error ? err.message : 'Could not delete blog post.'
+      );
+    }
   };
 
   const selectedBlog = blogs.find((b) => b.id === selectedBlogId) ?? null;
@@ -223,6 +242,25 @@ export default function App() {
               onClick={() => setNotice(null)}
               aria-label="Dismiss notification"
               className="text-emerald-700 hover:text-emerald-950 p-1 cursor-pointer"
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {errorNotice && (
+        <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+          <div
+            role="alert"
+            className="flex items-center justify-between gap-3 px-4 py-3 text-sm text-red-800 bg-red-50 border border-red-200 rounded-lg"
+          >
+            <span>{errorNotice}</span>
+            <button
+              type="button"
+              onClick={() => setErrorNotice(null)}
+              aria-label="Dismiss error"
+              className="text-red-700 hover:text-red-950 p-1 cursor-pointer"
             >
               <X className="w-4 h-4" aria-hidden="true" />
             </button>

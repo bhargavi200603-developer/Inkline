@@ -1,7 +1,11 @@
 import crypto from 'crypto';
 import { Router } from 'express';
-import { readDb, writeDb } from '../db/store.ts';
-import { isSupabaseEnabled, supabase } from '../db/supabaseClient.ts';
+import {
+  createUserInStore,
+  findUserByEmail,
+  readDb,
+  writeDb,
+} from '../db/store.ts';
 import {
   extractBearerToken,
   requireAuth,
@@ -57,11 +61,8 @@ authRouter.post('/register', async (req, res, next) => {
       return;
     }
 
-    const db = readDb();
-    const exists = db.users.some(
-      (u) => u.email.toLowerCase() === normalizedEmail
-    );
-    if (exists) {
+    const existingUser = await findUserByEmail(normalizedEmail);
+    if (existingUser) {
       res
         .status(409)
         .json({ error: 'An account with this email already exists.' });
@@ -80,20 +81,10 @@ authRouter.post('/register', async (req, res, next) => {
       passwordHash: hashPassword(rawPassword),
     };
 
-    // Store in Supabase if enabled
-    if (isSupabaseEnabled() && supabase) {
-      await supabase.from('users').insert({
-        id: newUser.id,
-        name: newUser.name,
-        email: newUser.email,
-        role: newUser.role,
-        joined_at: newUser.joinedAt,
-        password_hash: newUser.passwordHash,
-      });
-    }
+    await createUserInStore(newUser);
 
+    const db = readDb();
     const token = generateSessionToken();
-    db.users.push(newUser);
     db.sessions[token] = newUser.id;
     writeDb(db);
 
@@ -104,7 +95,7 @@ authRouter.post('/register', async (req, res, next) => {
 });
 
 // POST /api/auth/login - Authenticate an existing user
-authRouter.post('/login', (req, res, next) => {
+authRouter.post('/login', async (req, res, next) => {
   try {
     const body = req.body as Record<string, unknown> | undefined;
     if (!body || typeof body !== 'object') {
@@ -126,15 +117,13 @@ authRouter.post('/login', (req, res, next) => {
       return;
     }
 
-    const db = readDb();
-    const user = db.users.find(
-      (u) => u.email.toLowerCase() === normalizedEmail
-    );
+    const user = await findUserByEmail(normalizedEmail);
     if (!user || !verifyPassword(rawPassword, user.passwordHash)) {
       res.status(401).json({ error: 'Invalid email or password.' });
       return;
     }
 
+    const db = readDb();
     const token = generateSessionToken();
     db.sessions[token] = user.id;
     writeDb(db);

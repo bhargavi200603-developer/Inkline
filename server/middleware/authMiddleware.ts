@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
-import { readDb } from '../db/store.ts';
+import { findUserById, readDb } from '../db/store.ts';
 import type { StoredUser } from '../utils/auth.ts';
 
 export interface AuthenticatedRequest extends Request {
@@ -12,28 +12,37 @@ export function extractBearerToken(req: Request): string {
   return authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
 }
 
-export function requireAuth(
+export async function requireAuth(
   req: AuthenticatedRequest,
   res: Response,
   next: NextFunction
-): void {
-  const token = extractBearerToken(req);
-  if (!token) {
-    res.status(401).json({ error: 'Not authenticated.' });
-    return;
-  }
+): Promise<void> {
+  try {
+    const token = extractBearerToken(req);
+    if (!token) {
+      res.status(401).json({ error: 'Not authenticated.' });
+      return;
+    }
 
-  const db = readDb();
-  const userId = db.sessions[token];
-  const user = db.users.find((u) => u.id === userId);
-  if (!user) {
-    res.status(401).json({ error: 'Session expired or invalid.' });
-    return;
-  }
+    const db = readDb();
+    const userId = db.sessions[token];
+    if (!userId) {
+      res.status(401).json({ error: 'Session expired or invalid.' });
+      return;
+    }
 
-  req.authToken = token;
-  req.currentUser = user;
-  next();
+    const user = await findUserById(userId);
+    if (!user) {
+      res.status(401).json({ error: 'Session expired or invalid.' });
+      return;
+    }
+
+    req.authToken = token;
+    req.currentUser = user;
+    next();
+  } catch (err) {
+    next(err);
+  }
 }
 
 export function apiErrorHandler(

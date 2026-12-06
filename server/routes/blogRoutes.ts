@@ -2,7 +2,13 @@ import crypto from 'crypto';
 import { Router } from 'express';
 import { BLOG_CATEGORIES, computeReadingMetrics } from '../../src/data/sampleBlogs.ts';
 import type { BlogCategory, BlogPost } from '../../src/types/blog.ts';
-import { readDb, readDbFromSupabase, writeDb } from '../db/store.ts';
+import {
+  createBlogInStore,
+  deleteBlogFromStore,
+  getAllBlogs,
+  getBlogById,
+  updateBlogInStore,
+} from '../db/store.ts';
 
 const blogRouter = Router();
 const DEFAULT_COVER_IMAGE =
@@ -24,28 +30,21 @@ function isValidCoverUrl(url: string): boolean {
   );
 }
 
-// GET /api/blogs - Retrieve and display all blog posts from the database (Supabase or local JSON)
+// GET /api/blogs - Read all published blogs
 blogRouter.get('/', async (_req, res, next) => {
   try {
-    const sbData = await readDbFromSupabase();
-    if (sbData && sbData.blogs) {
-      res.json({ blogs: sbData.blogs });
-      return;
-    }
-    const db = readDb();
-    res.json({ blogs: db.blogs });
+    const blogs = await getAllBlogs();
+    res.json({ blogs });
   } catch (err) {
     next(err);
   }
 });
 
-// GET /api/blogs/:id - Fetch an individual blog post detail
+// GET /api/blogs/:id - Read single blog post details
 blogRouter.get('/:id', async (req, res, next) => {
   try {
     const { id } = req.params;
-    const sbData = await readDbFromSupabase();
-    const allBlogs = sbData ? sbData.blogs : readDb().blogs;
-    const blog = allBlogs.find((b) => b.id === id);
+    const blog = await getBlogById(id);
     if (!blog) {
       res.status(404).json({ error: 'Blog post not found.' });
       return;
@@ -56,8 +55,8 @@ blogRouter.get('/:id', async (req, res, next) => {
   }
 });
 
-// POST /api/blogs - Create and publish a new blog post to the database
-blogRouter.post('/', (req, res, next) => {
+// POST /api/blogs - Create and publish a new blog post
+blogRouter.post('/', async (req, res, next) => {
   try {
     const body = req.body as Record<string, unknown> | undefined;
     if (!body || typeof body !== 'object') {
@@ -128,18 +127,15 @@ blogRouter.post('/', (req, res, next) => {
       ...metrics,
     };
 
-    const db = readDb();
-    db.blogs.unshift(newBlog);
-    writeDb(db);
-
-    res.status(201).json({ blog: newBlog });
+    const saved = await createBlogInStore(newBlog);
+    res.status(201).json({ blog: saved });
   } catch (err) {
     next(err);
   }
 });
 
 // PUT /api/blogs/:id - Update an existing blog post
-blogRouter.put('/:id', (req, res, next) => {
+blogRouter.put('/:id', async (req, res, next) => {
   try {
     const { id } = req.params;
     const body = req.body as Record<string, unknown> | undefined;
@@ -148,25 +144,15 @@ blogRouter.put('/:id', (req, res, next) => {
       return;
     }
 
-    const db = readDb();
-    const index = db.blogs.findIndex((b) => b.id === id);
-    if (index === -1) {
-      res.status(404).json({ error: 'Blog post not found.' });
-      return;
-    }
-
-    const existing = db.blogs[index];
     const cleanTitle = typeof body.title === 'string' ? body.title.trim() : '';
     const cleanDescription =
       typeof body.description === 'string' ? body.description.trim() : '';
     const cleanContent =
       typeof body.content === 'string' ? body.content.trim() : '';
     const rawCategory =
-      typeof body.category === 'string' ? body.category.trim() : existing.category;
+      typeof body.category === 'string' ? body.category.trim() : '';
     const rawCover =
-      typeof body.coverImage === 'string'
-        ? body.coverImage.trim()
-        : existing.coverImage;
+      typeof body.coverImage === 'string' ? body.coverImage.trim() : '';
 
     if (cleanTitle.length < 4 || cleanTitle.length > 160) {
       res.status(400).json({
@@ -186,7 +172,7 @@ blogRouter.put('/:id', (req, res, next) => {
       });
       return;
     }
-    if (!BLOG_CATEGORIES.includes(rawCategory as BlogCategory)) {
+    if (rawCategory && !BLOG_CATEGORIES.includes(rawCategory as BlogCategory)) {
       res.status(400).json({
         error: `Category must be one of: ${BLOG_CATEGORIES.join(', ')}.`,
       });
@@ -199,19 +185,23 @@ blogRouter.put('/:id', (req, res, next) => {
       return;
     }
 
-    const metrics = computeReadingMetrics(cleanContent);
-    const updated: BlogPost = {
-      ...existing,
-      title: cleanTitle,
-      description: cleanDescription,
-      content: cleanContent,
-      category: rawCategory as BlogCategory,
-      coverImage: rawCover || existing.coverImage,
-      ...metrics,
-    };
+    const updated = await updateBlogInStore(id, (existing) => {
+      const metrics = computeReadingMetrics(cleanContent);
+      return {
+        ...existing,
+        title: cleanTitle,
+        description: cleanDescription,
+        content: cleanContent,
+        category: (rawCategory || existing.category) as BlogCategory,
+        coverImage: rawCover || existing.coverImage,
+        ...metrics,
+      };
+    });
 
-    db.blogs[index] = updated;
-    writeDb(db);
+    if (!updated) {
+      res.status(404).json({ error: 'Blog post not found.' });
+      return;
+    }
 
     res.json({ blog: updated });
   } catch (err) {
@@ -219,19 +209,15 @@ blogRouter.put('/:id', (req, res, next) => {
   }
 });
 
-// DELETE /api/blogs/:id - Remove a blog post
-blogRouter.delete('/:id', (req, res, next) => {
+// DELETE /api/blogs/:id - Delete an existing blog post
+blogRouter.delete('/:id', async (req, res, next) => {
   try {
     const { id } = req.params;
-    const db = readDb();
-    const exists = db.blogs.some((b) => b.id === id);
-    if (!exists) {
+    const deleted = await deleteBlogFromStore(id);
+    if (!deleted) {
       res.status(404).json({ error: 'Blog post not found.' });
       return;
     }
-
-    db.blogs = db.blogs.filter((b) => b.id !== id);
-    writeDb(db);
 
     res.json({ deletedId: id });
   } catch (err) {
