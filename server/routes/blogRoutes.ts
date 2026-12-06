@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import { Router } from 'express';
 import { BLOG_CATEGORIES, computeReadingMetrics } from '../../src/data/sampleBlogs.ts';
 import type { BlogCategory, BlogPost } from '../../src/types/blog.ts';
-import { readDb, writeDb } from '../db/store.ts';
+import { readDb, readDbFromSupabase, writeDb } from '../db/store.ts';
 
 const blogRouter = Router();
 const DEFAULT_COVER_IMAGE =
@@ -24,9 +24,14 @@ function isValidCoverUrl(url: string): boolean {
   );
 }
 
-// GET /api/blogs - List all published blogs
-blogRouter.get('/', (_req, res, next) => {
+// GET /api/blogs - Retrieve and display all blog posts from the database (Supabase or local JSON)
+blogRouter.get('/', async (_req, res, next) => {
   try {
+    const sbData = await readDbFromSupabase();
+    if (sbData && sbData.blogs) {
+      res.json({ blogs: sbData.blogs });
+      return;
+    }
     const db = readDb();
     res.json({ blogs: db.blogs });
   } catch (err) {
@@ -34,12 +39,13 @@ blogRouter.get('/', (_req, res, next) => {
   }
 });
 
-// GET /api/blogs/:id - Fetch a single blog by ID
-blogRouter.get('/:id', (req, res, next) => {
+// GET /api/blogs/:id - Fetch an individual blog post detail
+blogRouter.get('/:id', async (req, res, next) => {
   try {
     const { id } = req.params;
-    const db = readDb();
-    const blog = db.blogs.find((b) => b.id === id);
+    const sbData = await readDbFromSupabase();
+    const allBlogs = sbData ? sbData.blogs : readDb().blogs;
+    const blog = allBlogs.find((b) => b.id === id);
     if (!blog) {
       res.status(404).json({ error: 'Blog post not found.' });
       return;
@@ -50,7 +56,7 @@ blogRouter.get('/:id', (req, res, next) => {
   }
 });
 
-// POST /api/blogs - Create and publish a new blog post
+// POST /api/blogs - Create and publish a new blog post to the database
 blogRouter.post('/', (req, res, next) => {
   try {
     const body = req.body as Record<string, unknown> | undefined;

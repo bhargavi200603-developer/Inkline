@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { Router } from 'express';
 import { readDb, writeDb } from '../db/store.ts';
+import { isSupabaseEnabled, supabase } from '../db/supabaseClient.ts';
 import {
   extractBearerToken,
   requireAuth,
@@ -18,7 +19,7 @@ const authRouter = Router();
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // POST /api/auth/register - Register a new user
-authRouter.post('/register', (req, res, next) => {
+authRouter.post('/register', async (req, res, next) => {
   try {
     const body = req.body as Record<string, unknown> | undefined;
     if (!body || typeof body !== 'object') {
@@ -78,6 +79,18 @@ authRouter.post('/register', (req, res, next) => {
       }),
       passwordHash: hashPassword(rawPassword),
     };
+
+    // Store in Supabase if enabled
+    if (isSupabaseEnabled() && supabase) {
+      await supabase.from('users').insert({
+        id: newUser.id,
+        name: newUser.name,
+        email: newUser.email,
+        role: newUser.role,
+        joined_at: newUser.joinedAt,
+        password_hash: newUser.passwordHash,
+      });
+    }
 
     const token = generateSessionToken();
     db.users.push(newUser);
