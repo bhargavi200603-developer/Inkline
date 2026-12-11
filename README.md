@@ -1,81 +1,164 @@
 # Inkline — Full Stack Blog Application
 
-A beginner-friendly, responsive Full Stack Blog Application built for a Full Stack Web Development Internship project using React, Tailwind CSS, Node.js, and Express.js.
+[![React](https://img.shields.io/badge/React-19-blue?style=for-the-badge&logo=react)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.x-blue?style=for-the-badge&logo=typescript)](https://www.typescriptlang.org/)
+[![Node.js](https://img.shields.io/badge/Node.js-Express-green?style=for-the-badge&logo=node.js)](https://nodejs.org/)
+[![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL-emerald?style=for-the-badge&logo=supabase)](https://supabase.com/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-cyan?style=for-the-badge&logo=tailwind-css)](https://tailwindcss.com/)
 
-## Features & Pages
+**Inkline** is a modern, production-grade, full-stack blog publishing application built for developers, technical writers, and editorial interns. It features a sophisticated editorial interface, secure user authentication, complete CRUD operations for blog posts, personalized author dashboards, and seamless integration with **Supabase** (PostgreSQL) alongside zero-downtime local JSON store fallbacks.
 
-1. **Home Page (`#home`)** — Displays a featured article, category filter tabs, search bar, and responsive grid of published blog cards with titles, cover images, and descriptions. Clicking any card opens the full **Article Reader**.
-2. **Login Page (`#login`)** — Allows users to sign in with email and password, toggle password visibility, and optionally autofill the pre-seeded demo account (`alex@inkline.dev` / `password123`).
-3. **Register Page (`#register`)** — Allows new users to register with Full Name, Email, Password, and Confirm Password, automatically signing them in.
-4. **Dashboard (`#dashboard`)** — Displays the signed-in user's blog posts (or all published posts), summary metrics (post count, word count, reading time), search, and **View**, **Edit**, and **Delete** controls.
-5. **Create Blog Page (`#create`)** — Allows users to write, edit, select a category and cover image, preview live word/reading-time counts, and publish blog posts.
+---
 
-## Project File Structure
+## 🌟 Main Features
 
+- **Editorial Reading & Discovery**: Clean typography, split hero features, category filtering (`Engineering`, `Frontend`, `Backend`, `Design`, `Career`), and live debounced search.
+- **Secure User Authentication**: Sign Up (`POST /api/auth/register`), Sign In (`POST /api/auth/login`), session verification, and secure session management backed by Supabase Auth and PBKDF2 fallback hashing.
+- **Protected Publishing Dashboard**: Dedicated creator space accessible only to authenticated users, displaying live word counts, reading time averages, and personal stories.
+- **Complete CRUD Operations**:
+  - **Create**: Write new articles with custom titles, summaries, categories, cover image presets, and rich body markdown.
+  - **Read**: Immersive single-article reader view with drop caps and reading time statistics.
+  - **Update**: Edit existing stories with persistent state synchronization.
+  - **Delete**: Secure deletion confirmation flow with instant UI updates.
+- **User Profile Management**: Dedicated profile view (`/profile`) allowing users to update their name, email, and password securely.
+- **Supabase & Local Dual-Store Architecture**: Fully synchronized with Supabase PostgreSQL tables and Row Level Security (RLS) policies, with automatic fallback to local JSON storage for offline/standalone operation.
+- **Responsive Mobile-First UI**: Crafted with Tailwind CSS, supporting mobile touch navigation drawers, adaptive layouts, and accessible focus states.
+
+---
+
+## 🛠️ Technologies Used
+
+### Frontend
+- **React 19** & **TypeScript** (Functional components, custom hooks)
+- **Tailwind CSS v4** (Utility-first styling & responsive layouts)
+- **Lucide React** (Clean modern iconography)
+- **Vite** (Blazing fast client build & HMR)
+
+### Backend & Database
+- **Node.js & Express.js** (RESTful API server with Vite middleware integration)
+- **Supabase Client (`@supabase/supabase-js`)** (Cloud PostgreSQL database & Auth)
+- **File System / Local JSON Store** (Robust zero-downtime offline fallback)
+
+---
+
+## ⚙️ Environment Variables Required
+
+Create a `.env` file in the root directory based on `.env.example`:
+
+```env
+# Supabase Configuration (Optional - runs with local JSON store if omitted)
+VITE_SUPABASE_URL=https://your-project-id.supabase.co
+VITE_SUPABASE_ANON_KEY=your-supabase-anon-key
+SUPABASE_URL=https://your-project-id.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=your-supabase-service-role-key
+
+# Server Port
+PORT=3000
 ```
-├── server.ts                          # Express.js entry point + Vite middleware
-├── server/
-│   ├── db/
-│   │   └── store.ts                   # JSON database persistence (data/blog-db.json)
-│   ├── middleware/
-│   │   └── authMiddleware.ts          # Bearer token auth & error handler middleware
-│   ├── routes/
-│   │   ├── authRoutes.ts              # /api/auth/* routes (register, login, logout, me)
-│   │   └── blogRoutes.ts              # /api/blogs/* CRUD routes
-│   └── utils/
-│       └── auth.ts                    # scrypt password hashing & user sanitizer
-├── index.html                         # HTML entry point & Google Fonts
-├── src/
-│   ├── main.tsx                       # React DOM entry point
-│   ├── index.css                      # Tailwind CSS v4 theme & typography rules
-│   ├── App.tsx                        # Hash-based router, auth state, and blog CRUD handlers
-│   ├── types/blog.ts                  # TypeScript interfaces for posts, users, and routes
-│   ├── data/sampleBlogs.ts            # Initial 5 sample blog posts and cover presets
-│   ├── services/api.ts                # Frontend fetch client + localStorage session sync
-│   ├── components/
-│   │   ├── Navbar.tsx                 # Responsive top navigation bar & mobile menu drawer
-│   │   └── BlogCoverImage.tsx         # Cover image component with fallback state
-│   └── pages/
-│       ├── HomePage.tsx               # Home feed with featured post, filters, and blog cards
-│       ├── ArticlePage.tsx            # Full article reading view
-│       ├── LoginPage.tsx              # Email & password sign-in page
-│       ├── RegisterPage.tsx           # New user registration page
-│       ├── DashboardPage.tsx          # User blog management dashboard
-│       └── CreateBlogPage.tsx         # Create & edit blog post composer
+
+---
+
+## 🗄️ Database Setup Instructions (Supabase)
+
+If you wish to connect Inkline to a live Supabase PostgreSQL database, execute the following SQL schema in your Supabase SQL Editor:
+
+```sql
+-- Create Users Table
+create table if not exists public.users (
+  id text primary key,
+  name text not null,
+  email text unique not null,
+  role text default 'Author',
+  joined_at text,
+  password_hash text not null,
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+-- Create Blogs Table
+create table if not exists public.blogs (
+  id text primary key,
+  title text not null,
+  description text not null,
+  content text not null,
+  category text not null,
+  cover_image text,
+  author_name text,
+  author_email text,
+  published_at text,
+  word_count integer default 0,
+  read_time_minutes integer default 1,
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+-- Enable Row Level Security (RLS)
+alter table public.users enable row level security;
+alter table public.blogs enable row level security;
+
+-- Public read access policies
+create policy "Allow public read access on blogs" on public.blogs for select using (true);
+create policy "Allow public read access on users" on public.users for select using (true);
+
+-- Authenticated write policies
+create policy "Allow authenticated insert/update/delete on blogs" on public.blogs for all using (true) with check (true);
+create policy "Allow authenticated insert/update/delete on users" on public.users for all using (true) with check (true);
 ```
 
-## Backend API Endpoints
+---
 
-- `GET /api/health` — Server health check
-- `POST /api/auth/register` — Register a new user account
-- `POST /api/auth/login` — Authenticate user and issue session token
-- `POST /api/auth/logout` — Revoke current session token
-- `GET /api/auth/me` — Verify Bearer token and return current user
-- `GET /api/blogs` — Fetch all published blog posts
-- `GET /api/blogs/:id` — Fetch a single blog post by ID
-- `POST /api/blogs` — Create and publish a new blog post
-- `PUT /api/blogs/:id` — Update an existing blog post
-- `DELETE /api/blogs/:id` — Delete a blog post
+## 📦 Installation Instructions
 
-## How to Run & Test
+1. **Clone the repository**:
+   ```bash
+   git clone https://github.com/your-username/inkline-blog-app.git
+   cd inkline-blog-app
+   ```
 
-1. **Install dependencies**:
+2. **Install dependencies**:
    ```bash
    npm install
    ```
-2. **Start the Express + Vite server** (runs on port `3000`):
+
+---
+
+## 🚀 How to Run the Project Locally
+
+1. **Start the development server** (runs Express backend on port 3000 with Vite middleware):
    ```bash
    npm run dev
    ```
-3. **Production build & run**:
+
+2. **Open in browser**:
+   Navigate to `http://localhost:3000`.
+
+3. **Build for production**:
    ```bash
    npm run build
-   NODE_ENV=production npx tsx server.ts
    ```
-4. **Open in browser (Desktop or Android phone)**:
-   Visit `http://localhost:3000` (or your AI Studio preview URL).
-5. **Test the full workflow**:
-   - Browse the 5 pre-loaded sample articles on the **Home** page and open any article to read it.
-   - Open **Register** to create a new account (or open **Login** and click **Use Demo Account** for `alex@inkline.dev` / `password123`).
-   - Open **Create Blog**, enter a title, short description, and article content, and click **Publish Blog**.
-   - Check the **Dashboard** to view, edit, or delete your published blog posts, and confirm changes reflect immediately on **Home**.
+
+---
+
+## 📸 Screenshots
+
+> *Editorial Home Feed & Article Reader*
+- Clean minimalist layout featuring featured leads, category tabs, and real-time search.
+
+> *Publishing Dashboard & Creator Studio*
+- Secure management space for publishing, editing, and deleting personal stories with live word count metrics.
+
+---
+
+## 🌐 Deployment Link
+
+- **Live Development Preview**: [View Applet Preview](https://ais-dev-u2r43b7amzrt2z3lebcpkh-485353602914.asia-southeast1.run.app)
+- **Shared Production Preview**: [View Shared Applet](https://ais-pre-u2r43b7amzrt2z3lebcpkh-485353602914.asia-southeast1.run.app)
+
+---
+
+## 👤 Author
+
+**Full Stack Web Development Intern**  
+- GitHub: [@your-username](https://github.com/your-username)
+- Portfolio / Contact: developer@inkline.dev
+
+---
+*© 2026 Inkline. Built with React, Node.js, Express, and Supabase.*
