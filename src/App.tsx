@@ -6,6 +6,7 @@ import CreateBlogPage from './pages/CreateBlogPage';
 import DashboardPage from './pages/DashboardPage';
 import HomePage from './pages/HomePage';
 import LoginPage from './pages/LoginPage';
+import ProfilePage from './pages/ProfilePage';
 import RegisterPage from './pages/RegisterPage';
 import {
   createBlog,
@@ -15,6 +16,7 @@ import {
   logoutUser,
   saveSession,
   updateBlog,
+  updateProfile,
   verifySession,
 } from './services/api';
 import type {
@@ -35,6 +37,7 @@ function parseHashRoute(hash: string): {
   if (cleaned === 'register') return { page: 'register', blogId: null, editId: null };
   if (cleaned === 'dashboard') return { page: 'dashboard', blogId: null, editId: null };
   if (cleaned === 'create') return { page: 'create', blogId: null, editId: null };
+  if (cleaned === 'profile') return { page: 'profile', blogId: null, editId: null };
   if (cleaned.startsWith('article/')) {
     return {
       page: 'article',
@@ -123,7 +126,26 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [errorNotice]);
 
+  useEffect(() => {
+    if (
+      (currentPage === 'dashboard' || currentPage === 'create' || currentPage === 'profile') &&
+      !currentUser &&
+      !isLoadingBlogs
+    ) {
+      setErrorNotice('Please sign in to access your account.');
+      setCurrentPage('login');
+      window.location.hash = '#login';
+    }
+  }, [currentPage, currentUser, isLoadingBlogs]);
+
   const navigateTo = (page: PageRoute) => {
+    if ((page === 'dashboard' || page === 'create' || page === 'profile') && !currentUser) {
+      setErrorNotice('Please sign in to access your account.');
+      setCurrentPage('login');
+      window.location.hash = '#login';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     if (page !== 'create') {
       setEditingBlogId(null);
     }
@@ -166,6 +188,17 @@ export default function App() {
     setErrorNotice(null);
     setNotice('You have been signed out.');
     navigateTo('home');
+  };
+
+  const handleUpdateProfile = async (
+    name: string,
+    email: string,
+    password?: string
+  ) => {
+    const updated = await updateProfile(name, email, password);
+    setCurrentUser(updated);
+    setErrorNotice(null);
+    setNotice('Profile updated successfully.');
   };
 
   const handlePublishBlog = async (payload: {
@@ -313,6 +346,15 @@ export default function App() {
             editingBlog={editingBlog}
             onPublish={handlePublishBlog}
             onUpdate={handleUpdateBlog}
+            onNavigate={navigateTo}
+          />
+        )}
+
+        {currentPage === 'profile' && (
+          <ProfilePage
+            currentUser={currentUser}
+            onUpdateProfile={handleUpdateProfile}
+            onLogout={handleLogout}
             onNavigate={navigateTo}
           />
         )}

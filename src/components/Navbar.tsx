@@ -85,16 +85,25 @@ export default function Navbar({
               </button>
             </>
           ) : (
-            <button
-              type="button"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                onLogout();
-              }}
-              className="py-1 text-sm font-medium text-zinc-600 hover:text-zinc-950 transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700"
-            >
-              Sign Out
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => handleNav('profile')}
+                className={`${navLinkClass(currentPage === 'profile')} cursor-pointer`}
+              >
+                Profile
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onLogout();
+                }}
+                className="py-1 text-sm font-medium text-zinc-600 hover:text-zinc-950 transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700"
+              >
+                Sign Out
+              </button>
+            </>
           )}
         </nav>
 
@@ -190,16 +199,29 @@ export default function Navbar({
               </button>
             </>
           ) : (
-            <button
-              type="button"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                onLogout();
-              }}
-              className="w-full text-left px-3 min-h-[44px] rounded-lg text-sm font-medium text-zinc-700 hover:bg-zinc-50 transition-colors cursor-pointer"
-            >
-              Sign Out ({currentUser.name})
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => handleNav('profile')}
+                className={`w-full text-left px-3 min-h-[44px] rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+                  currentPage === 'profile'
+                    ? 'bg-zinc-100 text-zinc-950'
+                    : 'text-zinc-700 hover:bg-zinc-50'
+                }`}
+              >
+                Profile ({currentUser.name})
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onLogout();
+                }}
+                className="w-full text-left px-3 min-h-[44px] rounded-lg text-sm font-medium text-red-700 hover:bg-red-50 transition-colors cursor-pointer"
+              >
+                Sign Out
+              </button>
+            </>
           )}
         </nav>
       )}

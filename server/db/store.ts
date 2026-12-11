@@ -360,3 +360,37 @@ export async function createUserInStore(user: StoredUser): Promise<StoredUser> {
   }
   return user;
 }
+
+export async function updateUserInStore(
+  id: string,
+  updater: (existing: StoredUser) => StoredUser
+): Promise<StoredUser | null> {
+  const existing = await findUserById(id);
+  if (!existing) return null;
+  const updated = updater(existing);
+
+  if (isSupabaseEnabled() && supabase) {
+    const { error } = await supabase
+      .from('users')
+      .update({
+        name: updated.name,
+        email: updated.email,
+        role: updated.role,
+        password_hash: updated.passwordHash,
+      })
+      .eq('id', id);
+    if (error) {
+      console.warn('Supabase update user error:', error.message);
+    }
+  }
+
+  const local = readDb();
+  const idx = local.users.findIndex((u) => u.id === id);
+  if (idx !== -1) {
+    local.users[idx] = updated;
+  } else {
+    local.users.push(updated);
+  }
+  writeDb(local);
+  return updated;
+}

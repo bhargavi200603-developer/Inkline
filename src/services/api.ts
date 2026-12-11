@@ -216,4 +216,33 @@ export async function logoutUser(): Promise<void> {
   }
 }
 
+export async function updateProfile(
+  name: string,
+  email: string,
+  password?: string
+): Promise<User> {
+  const session = getSavedSession();
+  if (!session?.token) {
+    throw new Error('Not authenticated.');
+  }
+
+  const res = await fetch(apiUrl('/api/auth/profile'), {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${session.token}`,
+    },
+    body: JSON.stringify({ name, email, password }),
+  });
+
+  const data = await parseApiJson<{ user?: User }>(res);
+  if (!res.ok || !data.user) {
+    throw new Error(data.error || 'Could not update profile.');
+  }
+
+  session.user = data.user;
+  saveSession(session);
+  return data.user;
+}
+
 export { computeReadingMetrics };

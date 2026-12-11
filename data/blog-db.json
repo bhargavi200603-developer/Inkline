@@ -7,6 +7,14 @@
       "role": "Editorial Intern",
       "joinedAt": "Oct 2026",
       "passwordHash": "47f9cf1e58d758671a99a424ad4ad815:644e58b9523c9018942f26367737fa0c3b7c21b05128805c502792fd5da7deac5addb55991899bdbce9ebc456e3fdd0f847b974ebe06e65dad0f8c9b862431b5"
+    },
+    {
+      "id": "user-d8a0acbd",
+      "name": "Intern Test",
+      "email": "intern@inkline.dev",
+      "role": "Author",
+      "joinedAt": "Dec 2026",
+      "passwordHash": "d3208adf3467f7e62a6d2e1df85b277c:e5d28ae096e0b548217b20c0ca9d07c1ff8c076073bca1e6894748104695ca18cb3f49440feee55018ef3c6d9d938172c9bac9f0e58edeabcd73f2810aa93470"
     }
   ],
   "blogs": [
@@ -78,6 +86,8 @@
   ],
   "sessions": {
     "77f553adea3c3859fcfcfe9e227db266b3b00aef5b438c89": "user-demo-1",
-    "f2af7f1fdef6bdbd42193f36f2543855fec218c8c2cdc075": "user-demo-1"
+    "f2af7f1fdef6bdbd42193f36f2543855fec218c8c2cdc075": "user-demo-1",
+    "74d9dd3c322ce1912219263fe3cb258eb2649be40a29dcf7": "user-d8a0acbd",
+    "71a182ce3e52b9e369b81388d405a2f1ef094ff0688300a3": "user-d8a0acbd"
   }
 }

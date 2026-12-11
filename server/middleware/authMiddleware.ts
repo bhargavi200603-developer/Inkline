@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
-import { findUserById, readDb } from '../db/store.ts';
+import { findUserByEmail, findUserById, readDb, writeDb } from '../db/store.ts';
+import { isSupabaseEnabled, supabase } from '../db/supabaseClient.ts';
 import type { StoredUser } from '../utils/auth.ts';
 
 export interface AuthenticatedRequest extends Request {
@@ -25,20 +26,32 @@ export async function requireAuth(
     }
 
     const db = readDb();
-    const userId = db.sessions[token];
-    if (!userId) {
-      res.status(401).json({ error: 'Session expired or invalid.' });
-      return;
+    let userId = db.sessions[token];
+    let foundUser: StoredUser | null = null;
+
+    if (!userId && isSupabaseEnabled() && supabase) {
+      const { data, error } = await supabase.auth.getUser(token);
+      if (!error && data.user?.email) {
+        foundUser = await findUserByEmail(data.user.email);
+        if (foundUser) {
+          userId = foundUser.id;
+          db.sessions[token] = userId;
+          writeDb(db);
+        }
+      }
     }
 
-    const user = await findUserById(userId);
-    if (!user) {
+    if (userId && !foundUser) {
+      foundUser = await findUserById(userId);
+    }
+
+    if (!foundUser) {
       res.status(401).json({ error: 'Session expired or invalid.' });
       return;
     }
 
     req.authToken = token;
-    req.currentUser = user;
+    req.currentUser = foundUser;
     next();
   } catch (err) {
     next(err);

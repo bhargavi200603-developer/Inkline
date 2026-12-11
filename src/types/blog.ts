@@ -4,7 +4,8 @@ export type PageRoute =
   | 'register'
   | 'dashboard'
   | 'create'
-  | 'article';
+  | 'article'
+  | 'profile';
 
 export type BlogCategory =
   | 'Engineering'
